@@ -59,7 +59,7 @@ export interface UpdateDownloadResult {
   fileName: string;
 }
 
-/** 对应 service.UpdateProgress：下载进度事件；source 为 mirror / direct。 */
+/** 对应 service.UpdateProgress：下载进度事件；source 为 mirror / gitee / direct。 */
 export interface UpdateProgress {
   received: number;
   total?: number;

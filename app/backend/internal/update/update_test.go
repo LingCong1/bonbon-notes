@@ -92,6 +92,10 @@ func testDirectURL() string {
 	return fmt.Sprintf("https://github.com/xinmengqaq/bonbon-notes/releases/download/%s/%s", testTag, testInstallerName(runtime.GOARCH))
 }
 
+func testGiteeURL() string {
+	return fmt.Sprintf("https://gitee.com/xinmengqaq/bonbon-notes/releases/download/%s/%s", testTag, testInstallerName(runtime.GOARCH))
+}
+
 func otherArch() string {
 	if runtime.GOARCH == "arm64" {
 		return "amd64"
@@ -124,7 +128,7 @@ func fixedRelease(directURL, fileName string, size int64, digest string) Release
 	}
 }
 
-func redirectGitHubTo(t *testing.T, raw string) {
+func redirectHostTo(t *testing.T, host, raw string) {
 	t.Helper()
 	target, err := url.Parse(raw)
 	if err != nil {
@@ -138,7 +142,7 @@ func redirectGitHubTo(t *testing.T, raw string) {
 	httpClient = &http.Client{
 		Timeout: old.Timeout,
 		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
-			if r.URL.Host == "github.com" {
+			if strings.EqualFold(r.URL.Hostname(), host) {
 				clone := r.Clone(r.Context())
 				u := *r.URL
 				u.Scheme = target.Scheme
@@ -150,6 +154,16 @@ func redirectGitHubTo(t *testing.T, raw string) {
 		}),
 	}
 	t.Cleanup(func() { httpClient = old })
+}
+
+func redirectGitHubTo(t *testing.T, raw string) {
+	t.Helper()
+	redirectHostTo(t, "github.com", raw)
+}
+
+func redirectGiteeTo(t *testing.T, raw string) {
+	t.Helper()
+	redirectHostTo(t, "gitee.com", raw)
 }
 
 func writePayload(t *testing.T, body string) *httptest.Server {
@@ -894,6 +908,197 @@ func TestDownloadFallsBackToDirectWhenMirrorTimesOut(t *testing.T) {
 	}
 	if mirrorCalls.Load() != 1 {
 		t.Errorf("mirror calls = %d, want 1", mirrorCalls.Load())
+	}
+	if data, err := os.ReadFile(result.Path); err != nil || string(data) != payload {
+		t.Fatalf("downloaded file = %q, %v, want %q", data, err, payload)
+	}
+	if len(progress) == 0 || progress[len(progress)-1].Source != sourceDirect {
+		t.Errorf("progress = %+v, want final source direct", progress)
+	}
+}
+
+func TestGiteeAssetURLMatchesOfficialBackup(t *testing.T) {
+	fileName := testInstallerName(runtime.GOARCH)
+	target, err := validateTarget(testDirectURL(), fileName, 10, testVersion, "")
+	if err != nil {
+		t.Fatalf("validateTarget() error = %v", err)
+	}
+	if got, want := target.giteeURL(), testGiteeURL(); got != want {
+		t.Errorf("giteeURL() = %q, want %q", got, want)
+	}
+}
+
+func TestDownloadUsesFasterGiteeBackupAndReportsProgress(t *testing.T) {
+	payload := "gitee-installer"
+	fileName := testInstallerName(runtime.GOARCH)
+	directURL := testDirectURL()
+	var directCalls atomic.Int32
+	direct := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		directCalls.Add(1)
+		_, _ = w.Write([]byte("direct-should-not-be-used"))
+	}))
+	t.Cleanup(direct.Close)
+	redirectGitHubTo(t, direct.URL)
+	var giteeCalls atomic.Int32
+	gitee := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		giteeCalls.Add(1)
+		_, _ = w.Write([]byte(payload))
+	}))
+	t.Cleanup(gitee.Close)
+	redirectGiteeTo(t, gitee.URL)
+	setProbeLatencies(t, map[string]time.Duration{
+		directURL:      100 * time.Millisecond,
+		testGiteeURL(): time.Millisecond,
+	})
+
+	var progress []Progress
+	result, err := Download(context.Background(), DownloadRequest{
+		DirectURL:       directURL,
+		Dir:             t.TempDir(),
+		FileName:        fileName,
+		ExpectedSize:    int64(len(payload)),
+		ExpectedVersion: testVersion,
+		FetchRelease:    fixedRelease(directURL, fileName, int64(len(payload)), "sha256:"+sha256Hex(payload)),
+		OnProgress:      func(p Progress) { progress = append(progress, p) },
+	})
+	if err != nil {
+		t.Fatalf("Download() error = %v", err)
+	}
+	if directCalls.Load() != 0 {
+		t.Errorf("direct download calls = %d, want 0", directCalls.Load())
+	}
+	if giteeCalls.Load() != 1 {
+		t.Errorf("gitee download calls = %d, want 1", giteeCalls.Load())
+	}
+	if data, err := os.ReadFile(result.Path); err != nil || string(data) != payload {
+		t.Fatalf("downloaded file = %q, %v, want %q", data, err, payload)
+	}
+	if len(progress) == 0 || progress[len(progress)-1].Source != sourceGitee {
+		t.Errorf("progress = %+v, want final source gitee", progress)
+	}
+}
+
+func TestDownloadFallsBackToGiteeWhenDirectFails(t *testing.T) {
+	payload := "gitee-fallback-installer"
+	fileName := testInstallerName(runtime.GOARCH)
+	directURL := testDirectURL()
+	var directCalls atomic.Int32
+	direct := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		directCalls.Add(1)
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	t.Cleanup(direct.Close)
+	redirectGitHubTo(t, direct.URL)
+	var giteeCalls atomic.Int32
+	gitee := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		giteeCalls.Add(1)
+		_, _ = w.Write([]byte(payload))
+	}))
+	t.Cleanup(gitee.Close)
+	redirectGiteeTo(t, gitee.URL)
+	setProbeLatencies(t, map[string]time.Duration{})
+
+	var progress []Progress
+	result, err := Download(context.Background(), DownloadRequest{
+		DirectURL:       directURL,
+		Dir:             t.TempDir(),
+		FileName:        fileName,
+		ExpectedSize:    int64(len(payload)),
+		ExpectedVersion: testVersion,
+		FetchRelease:    fixedRelease(directURL, fileName, int64(len(payload)), "sha256:"+sha256Hex(payload)),
+		OnProgress:      func(p Progress) { progress = append(progress, p) },
+	})
+	if err != nil {
+		t.Fatalf("Download() error = %v", err)
+	}
+	if directCalls.Load() != 1 || giteeCalls.Load() != 1 {
+		t.Errorf("download calls direct=%d gitee=%d, want 1 and 1", directCalls.Load(), giteeCalls.Load())
+	}
+	if data, err := os.ReadFile(result.Path); err != nil || string(data) != payload {
+		t.Fatalf("downloaded file = %q, %v, want %q", data, err, payload)
+	}
+	if len(progress) == 0 || progress[len(progress)-1].Source != sourceGitee {
+		t.Errorf("progress = %+v, want final source gitee", progress)
+	}
+}
+
+func TestDownloadRejectsGiteeDigestMismatchThenFallsBackDirect(t *testing.T) {
+	payload := strings.Repeat("a", 32)
+	tampered := strings.Repeat("b", 32)
+	fileName := testInstallerName(runtime.GOARCH)
+	directURL := testDirectURL()
+	var directCalls atomic.Int32
+	direct := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		directCalls.Add(1)
+		_, _ = w.Write([]byte(payload))
+	}))
+	t.Cleanup(direct.Close)
+	redirectGitHubTo(t, direct.URL)
+	var giteeCalls atomic.Int32
+	gitee := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		giteeCalls.Add(1)
+		_, _ = w.Write([]byte(tampered))
+	}))
+	t.Cleanup(gitee.Close)
+	redirectGiteeTo(t, gitee.URL)
+	setProbeLatencies(t, map[string]time.Duration{
+		directURL:      100 * time.Millisecond,
+		testGiteeURL(): time.Millisecond,
+	})
+
+	var progress []Progress
+	result, err := Download(context.Background(), DownloadRequest{
+		DirectURL:       directURL,
+		Dir:             t.TempDir(),
+		FileName:        fileName,
+		ExpectedSize:    int64(len(payload)),
+		ExpectedVersion: testVersion,
+		FetchRelease:    fixedRelease(directURL, fileName, int64(len(payload)), "sha256:"+sha256Hex(payload)),
+		OnProgress:      func(p Progress) { progress = append(progress, p) },
+	})
+	if err != nil {
+		t.Fatalf("Download() error = %v", err)
+	}
+	if giteeCalls.Load() != 1 || directCalls.Load() != 1 {
+		t.Errorf("download calls gitee=%d direct=%d, want 1 and 1", giteeCalls.Load(), directCalls.Load())
+	}
+	if data, err := os.ReadFile(result.Path); err != nil || string(data) != payload {
+		t.Fatalf("downloaded file = %q, %v, want %q", data, err, payload)
+	}
+	if len(progress) == 0 || progress[len(progress)-1].Source != sourceDirect {
+		t.Errorf("progress = %+v, want final source direct", progress)
+	}
+}
+
+func TestDownloadDisablesGiteeWithoutTrustedDigest(t *testing.T) {
+	payload := "direct-only-payload"
+	fileName := testInstallerName(runtime.GOARCH)
+	directURL := testDirectURL()
+	direct := writePayload(t, payload)
+	redirectGitHubTo(t, direct.URL)
+	var giteeCalls atomic.Int32
+	gitee := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		giteeCalls.Add(1)
+		_, _ = w.Write([]byte(payload))
+	}))
+	t.Cleanup(gitee.Close)
+	redirectGiteeTo(t, gitee.URL)
+
+	var progress []Progress
+	result, err := Download(context.Background(), DownloadRequest{
+		DirectURL:       directURL,
+		Dir:             t.TempDir(),
+		FileName:        fileName,
+		ExpectedSize:    int64(len(payload)),
+		ExpectedVersion: testVersion,
+		FetchRelease:    fixedRelease(directURL, fileName, int64(len(payload)), ""),
+		OnProgress:      func(p Progress) { progress = append(progress, p) },
+	})
+	if err != nil {
+		t.Fatalf("Download() error = %v", err)
+	}
+	if giteeCalls.Load() != 0 {
+		t.Errorf("gitee called %d times without trusted digest", giteeCalls.Load())
 	}
 	if data, err := os.ReadFile(result.Path); err != nil || string(data) != payload {
 		t.Fatalf("downloaded file = %q, %v, want %q", data, err, payload)

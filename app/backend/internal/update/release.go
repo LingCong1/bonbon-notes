@@ -19,6 +19,8 @@ import (
 const (
 	officialOwner = "xinmengqaq"
 	officialRepo  = "bonbon-notes"
+	giteeOwner    = "xinmengqaq"
+	giteeRepo     = "bonbon-notes"
 
 	installerPrefix = "tangzhi-setup-"
 	installerSuffix = ".exe"
@@ -139,6 +141,11 @@ func parseOfficialAssetURL(raw, fileName string) (assetTarget, error) {
 		return assetTarget{}, errors.New("installer name does not match version and arch")
 	}
 	return assetTarget{tag: segments[4], version: version, fileName: fileName}, nil
+}
+
+// giteeURL 返回已校验官方目标在 Gitee 备份仓库的同名发行版附件地址。
+func (t assetTarget) giteeURL() string {
+	return fmt.Sprintf("https://gitee.com/%s/%s/releases/download/%s/%s", giteeOwner, giteeRepo, t.tag, t.fileName)
 }
 
 var releaseVersionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)

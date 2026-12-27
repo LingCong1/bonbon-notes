@@ -1,5 +1,5 @@
 // Package update 负责更新检查所需的运行环境检测与安装包下载：
-// 先核对官方发布元数据，再走镜像加速或 GitHub 直链，并按已写字节报告进度。
+// 先核对官方发布元数据，再按探测延迟走镜像、Gitee 备份源或 GitHub 直链，并按已写字节报告进度。
 package update
 
 import (
@@ -29,7 +29,7 @@ type PlatformInfo struct {
 	Arch    string `json:"arch"`
 }
 
-// Progress 是下载中推给页面的进度；Source 区分镜像与直链。
+// Progress 是下载中推给页面的进度；Source 区分镜像、Gitee 备份源与直链。
 type Progress struct {
 	Received int64  `json:"received"`
 	Total    int64  `json:"total,omitempty"`
@@ -134,6 +134,7 @@ var MirrorPrefixes = []string{"https://gh-proxy.com/"}
 
 const (
 	sourceMirror = "mirror"
+	sourceGitee  = "gitee"
 	sourceDirect = "direct"
 
 	progressInterval = 100 * time.Millisecond
@@ -141,6 +142,7 @@ const (
 
 var (
 	mirrorAttemptTimeout = 2 * time.Minute
+	giteeAttemptTimeout  = 2 * time.Minute
 	directAttemptTimeout = 10 * time.Minute
 
 	// placeNew 测试可替换，用来注入落位失败或同名文件在落位前出现的情况。
@@ -162,7 +164,7 @@ type candidate struct {
 	timeout time.Duration
 }
 
-// DownloadRequest 描述一次下载：候选地址由 DirectURL 与 MirrorPrefixes 组合，最后一定包含直链。
+// DownloadRequest 描述一次下载：候选地址由 DirectURL、MirrorPrefixes 与 Gitee 备份源组合，且始终包含直链。
 // DirectURL 必须是官方仓库指定 release tag 的安装包资产地址；元数据查询可注入固定样本供测试使用。
 type DownloadRequest struct {
 	DirectURL       string
@@ -205,7 +207,7 @@ func Download(ctx context.Context, req DownloadRequest) (Result, error) {
 		return Result{}, fmt.Errorf("%w: %w", ErrDownloadFailed, err)
 	}
 
-	candidates, err := rankCandidates(ctx, buildCandidates(req, trusted))
+	candidates, err := rankCandidates(ctx, buildCandidates(req, target, trusted))
 	if err != nil {
 		return Result{}, err
 	}
@@ -239,9 +241,9 @@ func validateRequest(req DownloadRequest) (assetTarget, error) {
 	return validateTarget(req.DirectURL, req.FileName, req.ExpectedSize, req.ExpectedVersion, req.ExpectedSHA256)
 }
 
-func buildCandidates(req DownloadRequest, trusted trustedTarget) []candidate {
-	candidates := make([]candidate, 0, len(req.MirrorPrefixes)+1)
-	// 没有可信元数据摘要时，镜像与校验依据无法分开：禁用第三方镜像，只接受官方 GitHub 直链。
+func buildCandidates(req DownloadRequest, target assetTarget, trusted trustedTarget) []candidate {
+	candidates := make([]candidate, 0, len(req.MirrorPrefixes)+2)
+	// 没有可信元数据摘要时，镜像、Gitee 备份与校验依据无法分开：禁用第三方来源，只接受官方 GitHub 直链。
 	// 直连只提供来源渠道保证，不等于签名验证；仍核对来源、目标与大小。
 	if trusted.sha256 != "" {
 		for _, raw := range req.MirrorPrefixes {
@@ -259,11 +261,19 @@ func buildCandidates(req DownloadRequest, trusted trustedTarget) []candidate {
 			})
 		}
 	}
-	return append(candidates, candidate{
+	candidates = append(candidates, candidate{
 		url:     req.DirectURL,
 		source:  sourceDirect,
 		timeout: directAttemptTimeout,
 	})
+	if trusted.sha256 != "" {
+		candidates = append(candidates, candidate{
+			url:     target.giteeURL(),
+			source:  sourceGitee,
+			timeout: giteeAttemptTimeout,
+		})
+	}
+	return candidates
 }
 
 func tryDownload(ctx context.Context, req DownloadRequest, trusted trustedTarget, c candidate) (Result, error) {

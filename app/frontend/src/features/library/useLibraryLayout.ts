@@ -36,6 +36,20 @@ export function useLibraryLayout(props: LibraryProps, rows: LibraryRows, menuOpe
       return;
     }
     const wasReady = readyEntered.current;
+    const collapsedChanged = wasReady && !samePathSet(previousCollapsed.current, collapsed);
+    const before = pendingLayout.current;
+    pendingLayout.current = null;
+    if (body.current !== null) {
+      // 先清掉进行中的位移并记下这一帧的最终位置，再播动效；放到动效之后会把刚起步的 FLIP 打断在起始态，行停在旧位置。
+      const settled = lastLayout.current;
+      lastLayout.current = captureRowPositions(body.current);
+      if (before !== null) {
+        animateRowsToPositions(body.current, before);
+      } else if (collapsedChanged && settled !== null) {
+        // 键盘快捷方式或外部入口折叠/展开时，用上一帧位置补位，保持同一套 FLIP。
+        animateRowsToPositions(body.current, settled);
+      }
+    }
     const currentPaths = allRows.map((row) => row.path);
     const currentNotes = new Set(currentPaths);
     const currentFolders = new Set(collectFolderPaths(currentPaths, folders));
@@ -72,18 +86,6 @@ export function useLibraryLayout(props: LibraryProps, rows: LibraryRows, menuOpe
         }
         animateRowsEnter(entering);
       }
-    }
-    const collapsedChanged = wasReady && !samePathSet(previousCollapsed.current, collapsed);
-    const before = pendingLayout.current;
-    pendingLayout.current = null;
-    if (body.current !== null) {
-      if (before !== null) {
-        animateRowsToPositions(body.current, before);
-      } else if (collapsedChanged && lastLayout.current !== null) {
-        // 键盘快捷方式或外部入口折叠/展开时，用上一帧位置补位，保持同一套 FLIP。
-        animateRowsToPositions(body.current, lastLayout.current);
-      }
-      lastLayout.current = captureRowPositions(body.current);
     }
     previousCollapsed.current = collapsed;
   }, [ready, allRows, collapsed, folders]);

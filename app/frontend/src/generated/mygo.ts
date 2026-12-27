@@ -253,7 +253,7 @@ export interface UpdateDownloadInput {
   sha256: string;
 }
 
-/** UpdateProgress 是下载中推给页面的进度；Source 为 mirror / direct。 */
+/** UpdateProgress 是下载中推给页面的进度；Source 为 mirror / gitee / direct。 */
 export interface UpdateProgress {
   received: number;
   total?: number;

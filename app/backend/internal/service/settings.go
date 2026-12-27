@@ -33,7 +33,7 @@ var (
 	openInstaller = mygo.Shell.OpenPath
 )
 
-// UpdateProgress 是下载中推给页面的进度；Source 为 mirror / direct。
+// UpdateProgress 是下载中推给页面的进度；Source 为 mirror / gitee / direct。
 type UpdateProgress struct {
 	Received int64  `json:"received"`
 	Total    int64  `json:"total,omitempty"`
