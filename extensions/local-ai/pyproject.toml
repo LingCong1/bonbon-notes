@@ -1,0 +1,16 @@
+[project]
+name = "tangzhi-local-ai"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["jieba==0.42.1", "markdown-it-py==4.0.0"]
+
+[dependency-groups]
+dev = ["pyinstaller==6.20.0"]
+
+[tool.uv]
+environments = ["sys_platform == 'win32'"]
+
+[[tool.uv.index]]
+name = "tuna"
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true

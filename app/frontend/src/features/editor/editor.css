@@ -129,6 +129,8 @@
 
 .paper .block-editor__heading {
   font-family: var(--note-font, var(--font-serif));
+  /* viewport.ts 用 scrollToHeading（scrollIntoView）定位，保留与旧实现一致的顶部 40px。 */
+  scroll-margin-top: 40px;
 }
 
 /* 代码块与行内代码共用代码字体，默认随包的 JetBrains Mono；中文缺字按系统回退。 */

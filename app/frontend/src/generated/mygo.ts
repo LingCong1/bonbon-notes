@@ -4,6 +4,27 @@ import { bind, event } from "mygo-runtime";
 
 // ---- Types ----
 
+export interface AiSaveInput {
+  rev: string;
+  id: string;
+  preset: string;
+  baseUrl: string;
+  model: string;
+  thinking: string;
+  thinkingOptions: string[];
+  thinkingField: string;
+  headers: Pair[];
+  body: Pair[];
+  key: string;
+}
+
+export interface CompletionInput {
+  gen: number;
+  path: string;
+  before: string;
+  local: string[];
+}
+
 /** CopyItemsInput 是 CopyItems 的入参：目标目录、要复制的笔记或文件夹与发起时的库代际。 */
 export interface CopyItemsInput {
   gen: number;
@@ -118,6 +139,13 @@ export interface ListFoldersInput {
   gen: number;
 }
 
+export interface ListInput {
+  id: string;
+  protocol: string;
+  baseUrl: string;
+  key: string;
+}
+
 /** MediaEvent 是外部图片新增/替换/删除的轻量失效通知；Path 是库内相对路径，Gen 是所属库代际。 */
 export interface MediaEvent {
   path: string;
@@ -176,6 +204,11 @@ export interface NoteRefInput {
 /** OpenWorkspaceFolderInput 是 OpenWorkspaceFolder 的入参：只带发起时的库代际，不接收前端路径。 */
 export interface OpenWorkspaceFolderInput {
   gen: number;
+}
+
+export interface Pair {
+  key: string;
+  value: string;
 }
 
 /**
@@ -307,6 +340,8 @@ export const Service = {
   getEditorWidth: bind<[], Result>("Service.GetEditorWidth", () => []),
   /** GetFonts 读取独立于主题的字体偏好。 */
   getFonts: bind<[], Result>("Service.GetFonts", () => []),
+  /** GetModelConfigs 读取模型配置整份状态；缺失或损坏都是空列表，读失败返回错误。 */
+  getModelConfigs: bind<[], Result>("Service.GetModelConfigs", () => []),
   /** GetSettings 读用户级设置，缺失或损坏时返回默认值。 */
   getSettings: bind<[], Result>("Service.GetSettings", () => []),
   /** InspectFolder 只读核对文件夹三类数量与内容指纹；锁内核对库根、代际与目录安全边界。 */
@@ -337,8 +372,12 @@ export const Service = {
   /** PrecheckItems 只读预检移动或复制：不写盘，列出重名冲突、无需移动、夹内/外部引用问题与归并后的数量。 */
   precheckItems: bind<[PrecheckItemsInput], Result>("Service.PrecheckItems", (in_: PrecheckItemsInput) => [in_]),
   readNote: bind<[ReadNoteInput], Result>("Service.ReadNote", (in_: ReadNoteInput) => [in_]),
+  /** RefreshModelList 用表单草稿拉取模型列表，可以还没保存；页面取消返回无数据的成功结果。 */
+  refreshModelList: bind<[ListInput], Result>("Service.RefreshModelList", (in_: ListInput) => [in_]),
   relocateProject: bind<[Entry], Result>("Service.RelocateProject", (previous: Entry) => [previous]),
   rememberProject: bind<[number], Result>("Service.RememberProject", (gen: number) => [gen]),
+  /** RemoveModelConfig 移除一条模型配置并删掉它的密钥，成功返回整份状态。 */
+  removeModelConfig: bind<[string], Result>("Service.RemoveModelConfig", (id: string) => [id]),
   removeProject: bind<[Entry], Result>("Service.RemoveProject", (previous: Entry) => [previous]),
   /**
    * RenameFolder 在同深度重命名文件夹：先核验确认指纹与外部引用，再改目录名；
@@ -354,8 +393,12 @@ export const Service = {
   saveBody: bind<[SaveInput], Result>("Service.SaveBody", (in_: SaveInput) => [in_]),
   /** SaveImage 立刻把正文插图落盘，返回相对路径；插图不进事务。 */
   saveImage: bind<[ImageInput], Result>("Service.SaveImage", (in_: ImageInput) => [in_]),
+  /** SaveModelConfig 保存一条模型配置，成功返回整份状态；规则与补偿顺序在 ai 包。 */
+  saveModelConfig: bind<[AiSaveInput], Result>("Service.SaveModelConfig", (in_: AiSaveInput) => [in_]),
   searchBodies: bind<[SearchBatchInput], Result>("Service.SearchBodies", (in_: SearchBatchInput) => [in_]),
   showProject: bind<[Entry], Result>("Service.ShowProject", (previous: Entry) => [previous]),
+  /** TestModelConnection 用已保存的配置发固定样例，返回耗时毫秒；页面取消返回无数据的成功结果。 */
+  testModelConnection: bind<[string], Result>("Service.TestModelConnection", (id: string) => [id]),
   /** UnbindRoot 解除当前工作区绑定，不删除文件，也不丢待恢复列表。 */
   unbindRoot: bind<[], Result>("Service.UnbindRoot", () => []),
   /** UpdateEditorWidth 校验并原子保存编辑器宽度；与其他偏好文件共用 settingsMu 串行化。 */
@@ -366,6 +409,16 @@ export const Service = {
   updateMeta: bind<[MetaInput], Result>("Service.UpdateMeta", (in_: MetaInput) => [in_]),
   /** UpdateSettings 校验主题与代码块偏好并写入用户级设置文件，返回更新后的设置。 */
   updateSettings: bind<[SettingsInput], Result>("Service.UpdateSettings", (in_: SettingsInput) => [in_]),
+} as const;
+
+/** Completion 是独立绑定的内置插件。锁只串行化该插件，不占用笔记写锁等待进程。 */
+export const Completion = {
+  /** Configure 的 load 只恢复本库已确认的偏好，不因安装或启动自动开启。 */
+  configure: bind<[number, string], Result>("Completion.Configure", (gen: number, action: string) => [gen, action]),
+  feedback: bind<[number, string, string], Result>("Completion.Feedback", (gen: number, ticket: string, action: string) => [gen, ticket, action]),
+  predict: bind<[CompletionInput], Result>("Completion.Predict", (in_: CompletionInput) => [in_]),
+  /** 每次只处理一篇，前端按最近编辑排序并让出预测机会。0 版本只移除旧来源。 */
+  sync: bind<[ReadNoteInput], Result>("Completion.Sync", (in_: ReadNoteInput) => [in_]),
 } as const;
 
 // ---- Events ----

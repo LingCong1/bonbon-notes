@@ -24,6 +24,13 @@ import type {
   UpdateDownloadResult,
   UpdateProgress,
 } from "../shared/types.ts";
+import {
+  getModelConfigs,
+  refreshModelList,
+  removeModelConfig,
+  saveModelConfig,
+  testModelConnection,
+} from "./ai.ts";
 import { createCache } from "./cache.ts";
 import { createDirectory } from "./directory.ts";
 import { createEvents, createMediaEvents } from "./events.ts";
@@ -143,6 +150,12 @@ export function createApi(initialGen = 0, hooks: MutationHooks = {}) {
     /** 写用户级设置；成功返回更新后的完整设置。 */
     updateSettings: (theme: string, codeBlock: string): Promise<Outcome<Settings>> =>
       call<Settings>(Service.updateSettings({ theme, codeBlock })),
+    /** 模型配置：读取、保存、移除、拉模型列表与测试连接。 */
+    getModelConfigs,
+    saveModelConfig,
+    removeModelConfig,
+    refreshModelList,
+    testModelConnection,
     /** 用系统浏览器打开后端放行的 GitHub 链接。 */
     openExternal: (url: string): Promise<Outcome<unknown>> =>
       call<unknown>(Service.openExternal(url)),

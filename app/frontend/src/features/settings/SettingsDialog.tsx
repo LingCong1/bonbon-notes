@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import {
   BrandMark,
   Button,
@@ -25,10 +25,19 @@ import type {
 import { APP_VERSION, downloadPercent, formatPlatform } from "./update.ts";
 import "./settings.css";
 
+export interface SettingsExtraTab {
+  id: string;
+  label: string;
+  content: ReactNode;
+}
+
 export interface SettingsDialogProps {
   store: SettingsStore;
   fonts: FontStore;
   appearance: AppearanceStore;
+  extraTabs?: readonly SettingsExtraTab[];
+  /** 关闭设置时立即通知额外页签取消在途请求（退场动画期间组件尚未卸载）。 */
+  onClose?: () => void;
 }
 
 const TABS: readonly { id: SettingsTab; label: string }[] = [
@@ -51,7 +60,10 @@ export function SettingsDialog({
   store,
   fonts,
   appearance,
+  extraTabs,
+  onClose,
 }: SettingsDialogProps) {
+  const tabs: readonly { id: SettingsTab; label: string }[] = [...TABS, ...(extraTabs ?? [])];
   const state = useSyncExternalStore(store.subscribe, store.get, store.get);
   const appearanceState = useSyncExternalStore(
     appearance.subscribe,
@@ -117,7 +129,7 @@ export function SettingsDialog({
   ]);
 
   function moveTab(index: number, step: number): void {
-    const next = TABS[(index + step + TABS.length) % TABS.length]!;
+    const next = tabs[(index + step + tabs.length) % tabs.length]!;
     store.setTab(next.id);
     document.getElementById(`settings-tab-${next.id}`)?.focus();
   }
@@ -134,7 +146,7 @@ export function SettingsDialog({
       moveTab(0, 0);
     } else if (event.key === "End") {
       event.preventDefault();
-      moveTab(TABS.length - 1, 0);
+      moveTab(tabs.length - 1, 0);
     }
   }
 
@@ -147,6 +159,7 @@ export function SettingsDialog({
         showClose
         onOpenChange={(open) => {
           if (!open) {
+            onClose?.();
             store.close();
           }
         }}
@@ -158,7 +171,7 @@ export function SettingsDialog({
             aria-label="设置分类"
             aria-orientation="vertical"
           >
-            {TABS.map((tab, index) => {
+            {tabs.map((tab, index) => {
               const on = state.tab === tab.id;
               return (
                 <button
@@ -207,6 +220,7 @@ export function SettingsDialog({
                 onOpen={(url) => void store.openExternal(url)}
               />
             ) : null}
+            {extraTabs?.find((tab) => tab.id === state.tab)?.content}
           </div>
         </div>
         {state.tab === "about" && state.repoUrl !== "" ? (

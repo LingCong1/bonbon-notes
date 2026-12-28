@@ -1,9 +1,20 @@
+import type { DocumentEditorHandle, EditorDocumentBlock } from "md-blockkit";
 import type { Chapter, ChapterSource } from "../../shared/chapters.ts";
 import { chapterScroll, markChapter } from "../../ui-kit/index.ts";
 
+const HEADING_OFFSET = 40;
+
 interface Heading extends Chapter {
   node: HTMLElement;
+  path: readonly number[];
   top: number;
+}
+
+interface LocatedHeading {
+  path: readonly number[];
+  level: number;
+  title: string;
+  node: HTMLElement;
 }
 
 interface Bookmark {
@@ -14,6 +25,53 @@ interface Bookmark {
 
 function anchor(heading: Chapter) {
   return `${heading.level}:${heading.title}`;
+}
+
+function headingElement(blockElement: Element, level: number): HTMLElement | null {
+  return blockElement.querySelector<HTMLElement>(
+    `:scope > .block-editor__block-content > h${level}, :scope > h${level}`,
+  );
+}
+
+function detailsBody(blockElement: Element): HTMLElement | null {
+  const details = blockElement.querySelector<HTMLElement>(
+    ":scope > .block-editor__block-content > .block-editor__details, :scope > .block-editor__details",
+  );
+  return details?.querySelector<HTMLElement>(":scope > .block-editor__details-body") ?? null;
+}
+
+/** 用块树路径匹配当前 DOM；收起详情不渲染子块，因此不会出现在列表里。 */
+function collectHeadings(root: HTMLElement, blocks: readonly EditorDocumentBlock[]): LocatedHeading[] {
+  const documentElement = root.querySelector<HTMLElement>(".block-editor__document");
+  if (documentElement === null) return [];
+  const found: LocatedHeading[] = [];
+  const visit = (entries: readonly EditorDocumentBlock[], elements: readonly Element[]) => {
+    entries.forEach((block, index) => {
+      const element = elements[index];
+      if (element === undefined) return;
+      if (block.type === "heading") {
+        const level = block.headingLevel;
+        const title = block.text.trim();
+        if (level === undefined || level > 4 || title === "") return;
+        const node = headingElement(element, level);
+        if (node === null || node.getClientRects().length === 0) return;
+        found.push({ path: block.path, level, title, node });
+        return;
+      }
+      if (block.type !== "details" || block.children === undefined) return;
+      const body = detailsBody(element);
+      if (body === null) return;
+      const children = Array.from(body.children).filter((child) =>
+        child.classList.contains("block-editor__details-block"),
+      );
+      visit(block.children, children);
+    });
+  };
+  const roots = Array.from(documentElement.children).filter((child) =>
+    child.classList.contains("block-editor__block"),
+  );
+  visit(blocks, roots);
+  return found;
 }
 
 function atLine(headings: Heading[], line: number) {
@@ -40,7 +98,7 @@ export function createViewport() {
     listeners.forEach((listener) => listener());
   }
 
-  function attach(view: HTMLElement, note: string) {
+  function attach(view: HTMLElement, note: string, editor: () => DocumentEditorHandle | null) {
     const paper = view.querySelector<HTMLElement>(".paper")!;
     const root = paper.querySelector<HTMLElement>(".paper__block-editor")!;
     const ids = new WeakMap<HTMLElement, number>();
@@ -72,7 +130,7 @@ export function createViewport() {
     }
 
     function targetTop(item: Heading) {
-      return Math.max(0, Math.min(view.scrollHeight - view.clientHeight, item.top - 40));
+      return Math.max(0, Math.min(view.scrollHeight - view.clientHeight, item.top - HEADING_OFFSET));
     }
 
     function arrive() {
@@ -90,20 +148,18 @@ export function createViewport() {
       follow();
     }
 
-    // shortcut: 0.2.4 的 getDocumentSnapshot 只有纯文本块树，没有 DOM 节点和坐标；正式接口可用后替换此处，不解析 Markdown。
     function measure() {
       cancelAnimationFrame(frame);
       frame = 0;
       if (composing) return;
+      const snapshot = editor()?.getDocumentSnapshot();
+      if (snapshot === undefined) return;
       const origin = view.getBoundingClientRect().top - view.scrollTop;
-      const next: Heading[] = [];
-      for (const node of root.querySelectorAll<HTMLElement>("h1,h2,h3,h4")) {
-        const title = node.textContent?.trim();
-        if (!title || node.getClientRects().length === 0) continue;
-        const id = ids.get(node) ?? ++serial;
-        ids.set(node, id);
-        next.push({ id, node, title, level: Number(node.tagName[1]), top: node.getBoundingClientRect().top - origin });
-      }
+      const next: Heading[] = collectHeadings(root, snapshot.blocks).map((entry) => {
+        const id = ids.get(entry.node) ?? ++serial;
+        ids.set(entry.node, id);
+        return { ...entry, id, top: entry.node.getBoundingClientRect().top - origin };
+      });
       const changed = !measured || next.length !== headings.length || next.some((item, i) => {
         const old = headings[i];
         return old?.id !== item.id || old.title !== item.title || old.level !== item.level;
@@ -140,13 +196,21 @@ export function createViewport() {
       if (composing) return;
       measure();
       const item = headings.find((entry) => entry.id === id);
-      if (!item || !root.contains(item.node)) return;
+      const handle = editor();
+      if (!item || !handle || !root.contains(item.node)) return;
       destination = item;
       arrived = false;
       highlight = undefined;
-      const top = targetTop(item);
       follow();
-      view.scrollTo({ top, behavior: chapterScroll(top - view.scrollTop, view.clientHeight) });
+      const behavior = chapterScroll(targetTop(item) - view.scrollTop, view.clientHeight);
+      if (!handle.scrollToHeading(item.path, {
+        behavior: behavior === "smooth" ? "smooth" : "auto",
+        align: "start",
+      })) {
+        destination = undefined;
+        follow();
+        return;
+      }
       arrive();
     };
 
@@ -166,12 +230,15 @@ export function createViewport() {
     const changes = new MutationObserver((records) => {
       for (const record of records) {
         const target = record.target instanceof Element ? record.target : record.target.parentElement;
-        if (record.type === "attributes" || target?.closest("h1,h2,h3,h4")) {
+        if (record.type === "attributes" || target?.closest("h1,h2,h3,h4,h5,h6")) {
           schedule();
           return;
         }
         if (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].some(
-          (node) => node instanceof Element && (node.matches("h1,h2,h3,h4") || node.querySelector("h1,h2,h3,h4")),
+          (node) => node instanceof Element && (
+            node.matches(".block-editor__heading, .block-editor__block, .block-editor__details-block") ||
+            node.querySelector(".block-editor__heading, .block-editor__block, .block-editor__details-block") !== null
+          ),
         )) {
           schedule();
           return;
@@ -189,7 +256,7 @@ export function createViewport() {
       highlight?.cancel();
       if (measured) {
         const top = view.scrollTop;
-        const item = atLine(headings, top + 40);
+        const item = atLine(headings, top + HEADING_OFFSET);
         positions.set(note, { top, anchor: item && anchor(item), offset: item ? top - item.top : 0 });
         view.scrollTo({ top, behavior: "instant" });
       }

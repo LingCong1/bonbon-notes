@@ -293,6 +293,15 @@ export type CatalogEntry = Omit<Note, "body"> & { preview: string; body?: undefi
 export type CachedNote = Note | CatalogEntry;
 export interface BodyMatches { hits: Record<string, number>; failed: number }
 
+/** 独立补全服务的临时候选；source 是库内来源标识，不是路径。 */
+export interface CompletionSuggestion {
+  text: string;
+  ticket: string;
+  show: boolean;
+  baseline: boolean;
+  source: string;
+}
+
 export interface Note {
   title: string;
   path: string;

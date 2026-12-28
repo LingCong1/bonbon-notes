@@ -22,7 +22,9 @@ func main() {
 	}
 	svc := service.New(appData)
 
-	mygo.Bind(svc)
+	local := service.NewCompletion(svc)
+	mygo.Bind(svc, local)
+	mygo.App.OnQuit(func() { service.StopCompletion(local) })
 	mygo.Intercept(service.Bridge)
 	// 页面取封面与插图：Windows 上是 http://media.localhost/...，mac/Linux 是 media://localhost/...
 	if err := mygo.Protocol.Handle("media", service.MediaHandler(svc)); err != nil {

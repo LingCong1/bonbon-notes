@@ -14,6 +14,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"tangzhi/internal/ai"
 	"tangzhi/internal/atomic"
 	"tangzhi/internal/boot"
 	"tangzhi/internal/errs"
@@ -98,6 +99,24 @@ func TestCodeOf(t *testing.T) {
 		{&fs.PathError{Op: "write", Path: "x", Err: syscall.ENOSPC}, errs.DiskFull},
 		{&atomic.Error{Path: "x", Err: errors.New("io")}, errs.WriteFailed},
 		{&os.LinkError{Op: "rename", Old: "a", New: "b", Err: errors.New("io")}, errs.WriteFailed},
+		{ai.ErrConfigInvalid, errs.AIConfigInvalid},
+		{ai.ErrConfigRead, errs.AIConfigRead},
+		{ai.ErrConfigChanged, errs.AIConfigChanged},
+		{ai.ErrConfigWrite, errs.AIConfigWrite},
+		{ai.ErrSecretStore, errs.AISecretStore},
+		{ai.ErrKeyRejected, errs.AIKeyRejected},
+		{ai.ErrRequestRejected, errs.AIRequestRejected},
+		{ai.ErrRateLimited, errs.AIRateLimited},
+		{ai.ErrServiceFailed, errs.AIServiceFailed},
+		{wrapped(ai.ErrNetworkFailed), errs.AINetworkFailed},
+		{ai.ErrKeyRequired, errs.AIKeyRequired},
+		// AI 的领域错误包着底层原因：要按 AI 认，不能落到按原因分类的 2001 / 2002 / 2005。
+		{errors.Join(ai.ErrConfigRead, fs.ErrPermission), errs.AIConfigRead},
+		{errors.Join(ai.ErrConfigWrite, &atomic.Error{Path: "models.json", Err: errors.New("io")}), errs.AIConfigWrite},
+		{errors.Join(ai.ErrConfigWrite, syscall.ENOSPC), errs.AIConfigWrite},
+		{errors.Join(ai.ErrConfigWrite, &os.LinkError{Op: "rename", Old: "a", New: "b", Err: errors.New("io")}), errs.AIConfigWrite},
+		// 移除时基线不符包在写失败里，页面要按「被别处改过」重新读取。
+		{errors.Join(ai.ErrConfigWrite, ai.ErrConfigChanged), errs.AIConfigChanged},
 		{errors.New("C:\\Users\\someone\\秘密.md: boom"), errs.CodeGeneric},
 	} {
 		if got := codeOf(c.err); got != c.want {

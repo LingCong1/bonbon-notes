@@ -13,6 +13,9 @@ import {
 import type { FolderRenameView, LibraryMenuActionId, LibraryMenuTarget } from "../features/library/index.ts";
 import { CommandPalette, SearchField } from "../features/search/index.ts";
 import { SettingsButton, SettingsDialog, UpdateNotice } from "../features/settings/index.ts";
+import { CompletionSettings } from "../features/completion/index.ts";
+import { useCompletion } from "./completion.ts";
+import { ModelSettings } from "../features/ai-settings/index.ts";
 import { Projects } from "../features/projects/index.ts";
 import { MainEmpty, Shell, ToastHost, WindowControls } from "../features/shell/index.ts";
 import { TagFilter } from "../features/tag-filter/index.ts";
@@ -40,7 +43,7 @@ export function App() {
   const effects = useSessionEffects(state, view, deletion, focus, clip, rename);
 
   const {
-    boot, appearance, fonts, projects, projectState, session, sessionRef, settings, api,
+    boot, appearance, fonts, modelSettings, projects, projectState, session, sessionRef, settings, api,
     library, selection, search, tagFilter, form, folderDialog, folderPicker, editor, image,
     workspace, autosave, clipboardState, cutKeys, deleting, setDeleting, deletingNotes,
     setDeletingNotes, folderDelete, folderRename, transferPrompt, directoryBusy,
@@ -70,6 +73,7 @@ export function App() {
     startFolderRename, changeFolderRename, cancelFolderRename, submitFolderRename,
   } = rename;
   const { changeWorkspace, unbindWorkspace } = effects;
+  const completion = useCompletion(rootGen, libraryView.status === "ready" ? allRows : null, activeCacheNote?.path);
 
   const projectPicker = (
     <Projects
@@ -251,6 +255,7 @@ export function App() {
       <MainEmpty onCreate={libraryView.status === "ready" ? openCreateFromSelection : undefined} />
     ) : (
       activeNote.body === undefined || !DocumentEditor ? <div aria-busy="true" /> : <EditorPane
+        inline={completion.inline}
         DocumentEditor={DocumentEditor}
         viewport={viewport}
         blossom={theme === "blossom"}
@@ -411,6 +416,9 @@ export function App() {
         store={settings}
         fonts={fonts}
         appearance={appearance}
+        extraTabs={[{ id: "model", label: "模型", content: <ModelSettings store={modelSettings} /> },
+          { id: "completion", label: "AI 补全", content: <CompletionSettings {...completion} /> }]}
+        onClose={() => modelSettings.cancelPending()}
       />
       <ConfirmDialog
         open={deleting !== null}

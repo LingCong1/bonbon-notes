@@ -1,7 +1,7 @@
 export { SettingsButton } from "./SettingsButton.tsx";
 export type { SettingsButtonProps } from "./SettingsButton.tsx";
 export { SettingsDialog } from "./SettingsDialog.tsx";
-export type { SettingsDialogProps } from "./SettingsDialog.tsx";
+export type { SettingsDialogProps, SettingsExtraTab } from "./SettingsDialog.tsx";
 export { UpdateNotice } from "./UpdateNotice.tsx";
 export { createEditorWidthStore } from "./editorWidth.ts";
 export type { EditorWidthDeps, EditorWidthStore } from "./editorWidth.ts";

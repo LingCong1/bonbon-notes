@@ -12,13 +12,14 @@ import (
 	"go.uber.org/zap/zapcore"
 )
 
-// Scope 是日志分类，只能用这三个常量。
+// Scope 是日志分类，只能用这些常量。
 type Scope string
 
 const (
 	Boot   Scope = "boot"
 	Store  Scope = "store"
 	Bridge Scope = "bridge"
+	AI     Scope = "ai"
 )
 
 const flushTimeout = 2 * time.Second

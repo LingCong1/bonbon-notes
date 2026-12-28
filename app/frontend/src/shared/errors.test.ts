@@ -11,6 +11,7 @@ import {
   precheckItemsMessageOf,
   renameFolderInspectMessageOf,
   renameFolderMessageOf,
+  secretCleanupMessageOf,
   transferPrecheckBlocked,
 } from "./errors.ts";
 
@@ -60,6 +61,24 @@ test("图片错误的文案说清换一张什么", () => {
 
 test("回滚失败也用于删除，不限定是保存", () => {
   assert.equal(messageOf(2008), "这次操作没完成，也没法恢复到原来的状态，请检查磁盘后重启");
+});
+
+test("模型配置错误码各有文案，6005 追加手动删除提示", () => {
+  assert.equal(messageOf(6001), "这个模型配置用不了，检查一下再试");
+  assert.equal(messageOf(6002), "读不到模型配置，请检查 models.json 后重试");
+  assert.equal(messageOf(6003), "模型配置被别处改过，请重新打开设置");
+  assert.equal(messageOf(6004), "模型配置没能保存，原来的配置还在");
+  assert.equal(messageOf(6005), "系统凭据库没能处理密钥");
+  assert.equal(messageOf(6006), "密钥不对或没有权限，重新填一次");
+  assert.equal(messageOf(6007), "服务地址、模型名或字段不对，换一个试试");
+  assert.equal(messageOf(6008), "请求太频繁或额度不够，稍后再试");
+  assert.equal(messageOf(6009), "模型服务出了问题，稍后再试");
+  assert.equal(messageOf(6010), "连不上模型服务，检查网络或代理");
+  assert.equal(messageOf(6011), "请先填写密钥");
+  assert.equal(
+    secretCleanupMessageOf(messageOf(6005)),
+    "系统凭据库没能处理密钥，可到 Windows 凭据管理器手动删除",
+  );
 });
 
 test("未知码和没有码都有兜底，不弹数字", () => {

@@ -43,5 +43,20 @@ const (
 	DownloadFailed      Code = 5004
 	InstallerOpenFailed Code = 5005
 
+	AIConfigInvalid   Code = 6001
+	AIConfigRead      Code = 6002
+	AIConfigChanged   Code = 6003
+	AIConfigWrite     Code = 6004
+	AISecretStore     Code = 6005
+	AIKeyRejected     Code = 6006
+	AIRequestRejected Code = 6007
+	AIRateLimited     Code = 6008
+	AIServiceFailed   Code = 6009
+	AINetworkFailed   Code = 6010
+	AIKeyRequired     Code = 6011
+
+	CompletionFailed Code = 6101
+	CompletionData   Code = 6102
+
 	CodeGeneric Code = 9000
 )

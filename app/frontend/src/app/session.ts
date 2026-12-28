@@ -23,6 +23,7 @@ import { createSelectionStore } from "../features/library/selection.ts";
 import { createSearchStore } from "../features/search/store.ts";
 import { createFontStore } from "../features/settings/fonts.ts";
 import { createAppearanceStore } from "../features/settings/appearance.ts";
+import { createModelSettingsStore } from "../features/ai-settings/index.ts";
 import { createEditorWidthStore } from "../features/settings/editorWidth.ts";
 import { createProjectStore, type WorkspaceActionResult } from "../features/projects/store.ts";
 import { createTagFilterStore } from "../features/tag-filter/store.ts";
@@ -289,6 +290,13 @@ export function createControl(reportFailure: Parameters<typeof createProjectStor
     appearance: createAppearanceStore({
       getSettings: api.getSettings,
       updateSettings: api.updateSettings,
+    }),
+    modelSettings: createModelSettingsStore({
+      getModelConfigs: api.getModelConfigs,
+      saveModelConfig: api.saveModelConfig,
+      removeModelConfig: api.removeModelConfig,
+      refreshModelList: api.refreshModelList,
+      testModelConnection: api.testModelConnection,
     }),
   };
 }

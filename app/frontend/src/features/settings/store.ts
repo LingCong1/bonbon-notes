@@ -9,7 +9,7 @@ import {
   type UpdateCheckResult,
 } from "./update.ts";
 
-export type SettingsTab = "appearance" | "about";
+export type SettingsTab = "appearance" | "about" | (string & {});
 
 export type UpdateState =
   | { status: "idle" }

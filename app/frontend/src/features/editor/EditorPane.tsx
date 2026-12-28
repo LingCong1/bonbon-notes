@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import type { DocumentEditor as EditorComponent } from "md-blockkit/editor";
-import type { DocumentEditorHandle, ImageDraft } from "md-blockkit";
+import type { DocumentEditorHandle, EditorEvent, EditorShortcut, ImageDraft } from "md-blockkit";
 import { noteKey, targetOfNote } from "../../shared/target.ts";
 import type { Note, NoteRef, NoteTarget } from "../../shared/types.ts";
 import {
@@ -18,6 +18,12 @@ import type { createViewport } from "./viewport.ts";
 import "./editor.css";
 
 export interface EditorPaneProps {
+  inline?: {
+    event(handle: DocumentEditorHandle, event: EditorEvent): void;
+    shortcuts: EditorShortcut[];
+    hidden(): void;
+    invalidate(): void;
+  };
   DocumentEditor: typeof EditorComponent;
   viewport: ReturnType<typeof createViewport>;
   blossom: boolean;
@@ -44,6 +50,7 @@ export interface EditorPaneProps {
 
 /** 纸面与正文。整页只有一个 DocumentEditor 实例，切页签只换 value。 */
 export function EditorPane({
+  inline,
   DocumentEditor,
   viewport,
   blossom,
@@ -69,7 +76,10 @@ export function EditorPane({
   const paperRef = useRef<HTMLElement>(null);
   const editorRef = useRef<DocumentEditorHandle>(null);
   const key = noteKey(ref);
-  useLayoutEffect(() => viewport.attach(scrollArea.current!, key), [viewport, key]);
+  useLayoutEffect(
+    () => viewport.attach(scrollArea.current!, key, () => editorRef.current),
+    [viewport, key],
+  );
   const syncWordCount = useCallback(() => {
     const snapshot = editorRef.current?.getDocumentSnapshot();
     if (snapshot === undefined) {
@@ -120,6 +130,15 @@ export function EditorPane({
     scheduleWordCountSync();
     return cancelWordCountSync;
   }, [body, key, syncWordCount, scheduleWordCountSync, cancelWordCountSync]);
+  const extension = mode === "edit" && !retryEdit ? inline : undefined;
+  const activeExtension = useRef<typeof extension>(undefined);
+  useLayoutEffect(() => {
+    activeExtension.current = extension;
+    return () => {
+      activeExtension.current = undefined;
+      extension?.invalidate();
+    };
+  }, [extension]);
   const stamp = formatStamp(note.mtime);
 
   return (
@@ -162,7 +181,19 @@ export function EditorPane({
             className="paper__block-editor"
             value={body}
             onChange={(next) => onEdit(targetOfNote(note), next)}
+            shortcuts={extension?.shortcuts}
+            onCaretDecorationEnd={extension?.hidden}
             onEditorEvent={(event) => {
+              // 插入补全产生的命令需同步处理；仅在 md-blockkit 重挂 ref 的空档延后转发。
+              if (extension && editorRef.current) {
+                extension.event(editorRef.current, event);
+              } else if (extension) {
+                queueMicrotask(() => {
+                  if (activeExtension.current === extension && editorRef.current) {
+                    extension.event(editorRef.current, event);
+                  }
+                });
+              }
               if (event.type === "input" || (event.type === "document" && event.source !== "external")) {
                 scheduleWordCountSync();
                 return;

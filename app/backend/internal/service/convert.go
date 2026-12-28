@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"syscall"
 
+	"tangzhi/internal/ai"
+	"tangzhi/internal/ai/completion"
 	"tangzhi/internal/atomic"
 	"tangzhi/internal/boot"
 	"tangzhi/internal/errs"
@@ -83,6 +85,33 @@ func codeOf(err error) errs.Code {
 		return errs.TxnFailed
 	case errors.Is(err, errDialog):
 		return errs.DialogFailed
+	// AI 的领域错误包着底层原因（读写、原子写、系统码），要先于下面按原因分类的分支认。
+	case errors.Is(err, ai.ErrConfigInvalid):
+		return errs.AIConfigInvalid
+	case errors.Is(err, completion.ErrEngine):
+		return errs.CompletionFailed
+	case errors.Is(err, completion.ErrData):
+		return errs.CompletionData
+	case errors.Is(err, ai.ErrConfigRead):
+		return errs.AIConfigRead
+	case errors.Is(err, ai.ErrConfigChanged):
+		return errs.AIConfigChanged
+	case errors.Is(err, ai.ErrConfigWrite):
+		return errs.AIConfigWrite
+	case errors.Is(err, ai.ErrSecretStore):
+		return errs.AISecretStore
+	case errors.Is(err, ai.ErrKeyRejected):
+		return errs.AIKeyRejected
+	case errors.Is(err, ai.ErrRequestRejected):
+		return errs.AIRequestRejected
+	case errors.Is(err, ai.ErrRateLimited):
+		return errs.AIRateLimited
+	case errors.Is(err, ai.ErrServiceFailed):
+		return errs.AIServiceFailed
+	case errors.Is(err, ai.ErrNetworkFailed):
+		return errs.AINetworkFailed
+	case errors.Is(err, ai.ErrKeyRequired):
+		return errs.AIKeyRequired
 	case errors.Is(err, fs.ErrPermission):
 		return errs.StoreNotWritable
 	case diskFull(err):

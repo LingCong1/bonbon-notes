@@ -1,0 +1,323 @@
+/* 设置 › 模型：已配置厂商列表、草稿表单与扩展配置；颜色和间距只用 ui-kit tokens。 */
+.ai-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ai-pane__header,
+.ai-form__head,
+.ai-kv__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ai-pane__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.ai-pane__add.btn {
+  flex: none;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.ai-pane__error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* 厂商标识：单色 SVG 走 mask，随主题文字颜色变化；缺图时退回首字方块。 */
+.ai-logo {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  color: var(--text-muted);
+  -webkit-mask-image: var(--ai-logo);
+  mask-image: var(--ai-logo);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.ai-logo--fallback {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-xs);
+  background: var(--brand-soft);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.ai-configs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-config {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.ai-config__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ai-config__line .ai-logo {
+  margin-top: 1px;
+}
+
+.ai-config__names {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  min-width: 0;
+}
+
+.ai-config__name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ai-config__model {
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ai-config__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ai-config__dot {
+  color: var(--text-faint);
+}
+
+.ai-config__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-config__action.btn,
+.ai-form__cancel.btn,
+.ai-kv__add.btn {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-config__action--danger.btn {
+  color: var(--danger);
+}
+
+.ai-config__action--danger.btn:not(:disabled):hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.ai-form-wrap {
+  min-width: 0;
+  min-height: 0;
+}
+
+.ai-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--brand-soft) 16%, var(--surface));
+}
+
+.ai-form .ui-select {
+  display: flex;
+  width: 100%;
+}
+
+/* 可输入建议字段：输入框沿用 ui-select 外观，箭头按钮触发 ui-kit Menu 建议列表。 */
+.ai-combo {
+  display: flex;
+  width: 100%;
+}
+
+.ai-combo__input.ui-select__field {
+  padding-right: 34px;
+}
+
+.ai-combo__input.ui-select__field:not(:disabled) {
+  cursor: text;
+}
+
+.ai-combo__input::placeholder {
+  color: var(--text-faint);
+}
+
+.ai-combo__trigger.icon-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+}
+
+.ai-combo__trigger.icon-btn svg {
+  transform: rotate(90deg);
+}
+
+.menu.ai-combo__menu {
+  min-width: 220px;
+  max-width: min(360px, calc(100vw - 32px));
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ai-form__fetch {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.ai-form__fetch .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-form__fetch-btn.btn {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+
+.ai-form__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.ai-form__extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.ai-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.ai-form__actions .btn {
+  padding: 6px 18px;
+}
+
+.ai-kv {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-kv__title {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ai-kv__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-kv__row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ai-kv__input.field__input {
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.ai-kv__remove {
+  width: 28px;
+  height: 28px;
+  color: var(--text-faint);
+}
+
+.ai-kv__remove:not(:disabled):hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

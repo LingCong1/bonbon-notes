@@ -8,3 +8,5 @@ mygo_windows_*.syso
 
 docs/tts/
 docs/糖纸真实产品演示/
+
+app/backend/resources/windows-*/local-ai/

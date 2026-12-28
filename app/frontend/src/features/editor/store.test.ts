@@ -158,41 +158,42 @@ test("usesImage：任一页签草稿还引用预览地址时保持 true，forget
 
 test("字数从纯文本块树统计：段落、标题、引用、列表、表格取 text，空白不计", () => {
   const blocks: EditorDocumentBlock[] = [
-    { type: "heading", headingLevel: 1, text: "标题" },
-    { type: "paragraph", text: "今天 去了\n河边。" },
-    { type: "quote", text: "引用" },
-    { type: "unordered-list", text: "甲\n乙" },
-    { type: "ordered-list", text: "一\n二" },
-    { type: "task-list", text: "买菜\n写代码" },
-    { type: "table", text: "姓名\t年龄\n张三\t20" },
+    { type: "heading", path: [0], headingLevel: 1, text: "标题" },
+    { type: "paragraph", path: [1], text: "今天 去了\n河边。" },
+    { type: "quote", path: [2], text: "引用" },
+    { type: "unordered-list", path: [3], text: "甲\n乙" },
+    { type: "ordered-list", path: [4], text: "一\n二" },
+    { type: "task-list", path: [5], text: "买菜\n写代码" },
+    { type: "table", path: [6], text: "姓名\t年龄\n张三\t20" },
   ];
   assert.equal(countBlocks(blocks), 28);
 });
 
 test("字数跳过代码、图片、分割线；details 的 text 已含摘要与子块，不重复计数", () => {
   const blocks: EditorDocumentBlock[] = [
-    { type: "paragraph", text: "正文" },
-    { type: "code", text: "const a = 1" },
-    { type: "image", text: "图片替代文本" },
-    { type: "divider", text: "" },
+    { type: "paragraph", path: [0], text: "正文" },
+    { type: "code", path: [1], text: "const a = 1" },
+    { type: "image", path: [2], text: "图片替代文本" },
+    { type: "divider", path: [3], text: "" },
     {
       type: "details",
+      path: [4],
       text: "摘要\n正文",
-      children: [{ type: "paragraph", text: "正文" }],
+      children: [{ type: "paragraph", path: [4, 0], text: "正文" }],
     },
   ];
   assert.equal(countBlocks(blocks), 6);
 });
 
 test("字数去掉空白后按 Unicode 码点计数", () => {
-  assert.equal(countBlocks([{ type: "paragraph", text: "😀 a\u3000b\n\t" }]), 3);
-  assert.equal(countBlocks([{ type: "paragraph", text: "  \n\t" }]), 0);
+  assert.equal(countBlocks([{ type: "paragraph", path: [0], text: "😀 a\u3000b\n\t" }]), 3);
+  assert.equal(countBlocks([{ type: "paragraph", path: [0], text: "  \n\t" }]), 0);
   assert.equal(countBlocks([]), 0);
 });
 
 test("字数按纯文本计数：任务列表不再多算 []，字面 Markdown 符号正常计入", () => {
-  assert.equal(countBlocks([{ type: "task-list", text: "待办" }]), 2);
-  assert.equal(countBlocks([{ type: "paragraph", text: "**粗** *引* _斜_ ~删~ |" }]), 15);
+  assert.equal(countBlocks([{ type: "task-list", path: [0], text: "待办" }]), 2);
+  assert.equal(countBlocks([{ type: "paragraph", path: [0], text: "**粗** *引* _斜_ ~删~ |" }]), 15);
 });
 
 test("字数样本：同篇同值不通知，切篇或字数变化才通知", async () => {
